@@ -1,0 +1,42 @@
+# DOSSIER DE SOUVERAINETÉ NUMÉRIQUE : {{ inventory_hostname }}
+**Date de livraison :** {{ ansible_date_time.date }}
+**Expert Responsable :** Nabil Lemenuel
+
+---
+
+## 1. ACCÈS À L'INTERFACE
+* **URL n8n :** `https://{{ n8n_host }}`
+* **Utilisateur (Email) :** `{{ n8n_owner_email }}`
+* **Mot de passe temporaire :** `{{ n8n_owner_password }}`
+
+---
+
+## 2. LES CLÉS MAÎTRES (À CONSERVER PRÉCIEUSEMENT)
+> **ATTENTION :** Ces clés sont indispensables pour restaurer votre système en cas de sinistre. Stockez ce document dans un endroit hors-ligne ou un gestionnaire de mots de passe d'entreprise.
+
+### Clé de Chiffrement n8n (Master Key)
+Cette clé permet de déchiffrer vos identifiants APIs dans la base de données :
+
+`{{ n8n_encryption_key }}`
+
+### Base de données PostgreSQL
+* **Utilisateur :** postgres
+* **Mot de passe :** `{{ db_password }}`
+
+---
+
+## 3. MAINTENANCE & SAUVEGARDES (TMA)
+* **Sauvegardes :** Quotidiennes à 03h00 du matin.
+* **Localisation :** Cloud Souverain (Scaleway France) - Infrastructure isolée.
+* **Chiffrement des Backups :** Vos données sont chiffrées en AES-256.
+* **Secrets de déchiffrement Rclone :**
+    * **Password :** `{{ rclone_plain_password }}`
+    * **Salt :** `{{ rclone_plain_salt }}`
+
+---
+
+## 4. PLAN DE REPRISE D'ACTIVITÉ (PRA)
+En cas de perte totale du serveur, le délai de rétablissement (RTO) est estimé à **moins de 15 minutes** grâce à votre infrastructure automatisée.
+
+---
+*Ce document est confidentiel. Une fois remis, le prestataire ne conserve une copie de ces clés que dans le cadre exclusif de votre contrat de maintenance (TMA).*

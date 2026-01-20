@@ -1,0 +1,33 @@
+---
+# --- INFRASTRUCTURE ---
+project_path: '/opt/n8n-stack'
+project_name: 'n8n-stack'
+n8n_version: 'latest'
+ssl_email: 'admin@yourdomain.com'
+timezone: 'Europe/Paris'
+use_queue_mode: false
+
+# --- LOCAL SECRETS ---
+local_secrets_path: "secrets/{{ inventory_hostname }}"
+n8n_encryption_key: "{{ lookup('password', local_secrets_path + '/n8n_enc_key length=32 chars=ascii_letters,digits') }}"
+db_password: "{{ lookup('password', local_secrets_path + '/db_pass length=24 chars=ascii_letters,digits') }}"
+
+# --- SMTP (Brevo/Sendgrid) ---
+smtp_host: 'smtp-relay.brevo.com'
+smtp_port: 587
+smtp_user: 'YOUR_SMTP_USER'
+smtp_pass: 'YOUR_SMTP_PASSWORD'
+smtp_sender: 'notifications@yourdomain.com'
+
+# --- BACKUPS (Scaleway S3) ---
+s3_endpoint: "s3.fr-par.scw.cloud"
+s3_region: "fr-par"
+s3_bucket: "YOUR_BUCKET_NAME"
+s3_access_key: 'YOUR_SCW_ACCESS_KEY'
+s3_secret_key: 'YOUR_SCW_SECRET_KEY'
+rclone_plain_password: "{{ lookup('password', local_secrets_path + '/rclone_pass length=32 chars=ascii_letters,digits') }}"
+rclone_plain_salt: "{{ lookup('password', local_secrets_path + '/rclone_salt length=32 chars=ascii_letters,digits') }}"
+
+# --- MONITORING (Telegram) ---
+telegram_token: "YOUR_BOT_TOKEN"
+telegram_chat_id: "YOUR_CHAT_ID"

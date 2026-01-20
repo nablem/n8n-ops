@@ -1,0 +1,33 @@
+---
+- name: Generate Client Handover Vault
+  hosts: all
+  # On a besoin des facts pour la variable ansible_date_time.date dans le template
+  gather_facts: yes
+
+  tasks:
+    - name: Vault Generation Process
+      block:
+        - name: Create temporary Markdown vault
+          template:
+            src: templates/handover_vault.md.j2
+            dest: "vaults/vault_{{ inventory_hostname }}.md"
+            mode: '0600'
+
+        - name: Convert Markdown to PDF via Pandoc
+          command: >
+            pandoc vaults/vault_{{ inventory_hostname }}.md
+            -o vaults/vault_{{ inventory_hostname }}.pdf
+            --pdf-engine=xelatex
+            -V geometry:margin=1in
+            -V mainfont="DejaVu Sans"
+          args:
+            creates: "vaults/vault_{{ inventory_hostname }}.pdf"
+
+        - name: Remove temporary Markdown file
+          file:
+            path: "vaults/vault_{{ inventory_hostname }}.md"
+            state: absent
+
+      # On exécute tout ça sur ta machine locale (Fedora)
+      delegate_to: localhost
+      become: false

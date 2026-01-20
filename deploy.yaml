@@ -1,0 +1,62 @@
+---
+- name: Install full n8n stack
+  hosts: n8n_servers
+  vars:
+    # IDs utilisateurs pour les volumes (Bind Mounts)
+    n8n_uid: 1000
+    postgres_uid: 999
+    redis_uid: 999
+
+  tasks:
+    - name: Create root arborescence and SSL
+      file:
+        path: "{{ project_path }}/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - ""             # Crée le dossier défini dans project_path
+        - "letsencrypt"  # Dossier pour Traefik
+
+    - name: Create data folders and grant appropriate permissions
+      file:
+        path: "{{ project_path }}/{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.owner }}"
+        mode: '0700' # Seul le container peut lire ses données
+      loop:
+        - { path: 'n8n_data', owner: "{{ n8n_uid }}" }
+        - { path: 'postgres_data', owner: "{{ postgres_uid }}" }
+        - { path: 'redis_data', owner: "{{ redis_uid }}" }
+      # On n'exécute l'item que si ce n'est pas redis OU si le mode queue est actif
+      when: item.path != 'redis_data' or use_queue_mode
+
+    - name: Generate .env file
+      template:
+        src: .env.j2
+        dest: "{{ project_path }}/.env"
+        mode: '0600' # Très important : seul root peut lire les secrets
+
+    - name: Generate docker-compose.yaml file
+      template:
+        src: docker-compose.yaml.j2
+        dest: "{{ project_path }}/docker-compose.yaml"
+        mode: '0644'
+
+    - name: Ensure Docker is ready
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Start the Docker stack
+      shell: "docker compose -f docker-compose.yaml up -d --remove-orphans"
+      args:
+        chdir: "{{ project_path }}"
+      register: docker_output
+
+    - name: Display Docker output
+      debug:
+        var: docker_output.stdout

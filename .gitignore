@@ -1,0 +1,17 @@
+# --- SECRETS & CLIENT DATA ---
+secrets/
+vaults/
+group_vars/*
+!group_vars/client.yaml.example
+host_vars/*
+!host_vars/client.yaml.example
+inventory.ini
+
+# --- TEMPORARY FILES ---
+*.retry
+*.log
+.DS_Store
+
+# --- IDE ---
+.idea/
+.vscode/

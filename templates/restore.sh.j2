@@ -1,0 +1,57 @@
+#!/bin/bash
+# Script de restauration "Clean Slate" pour {{ inventory_hostname }}
+set -e
+
+REMOTE_NAME="secret"
+PROJECT_PATH="{{ project_path }}"
+PROJECT_NAME="{{ project_name }}"
+DB_USER="{{ db_user }}"
+DB_NAME="n8n"
+
+echo "--- ⚠️ DÉBUT DE LA PROCÉDURE DE RESTAURATION ---"
+
+# 1. Lister les dates
+echo "Chargement des sauvegardes disponibles sur Scaleway..."
+rclone lsf $REMOTE_NAME:
+
+echo ""
+read -p "Copiez-collez la date à restaurer (ex: 2026-01-18) : " DATE
+
+if [ -z "$DATE" ]; then
+    echo "Erreur : Aucune date saisie. Annulation."
+    exit 1
+fi
+
+# 2. Arrêt de n8n
+cd $PROJECT_PATH
+echo "Arrêt du container n8n..."
+docker compose stop n8n
+
+# 3. Restauration des fichiers de config
+echo "Restauration des fichiers de configuration (n8n_data)..."
+rm -rf $PROJECT_PATH/n8n_data/*
+rclone copy $REMOTE_NAME:$DATE/n8n_data $PROJECT_PATH/n8n_data --progress
+
+# --- AUTO-CORRECTION DES PERMISSIONS ---
+echo "Correction des droits d'accès (chown/chmod)..."
+chown -R 1000:1000 $PROJECT_PATH/n8n_data
+chmod -R 775 $PROJECT_PATH/n8n_data
+# ---------------------------------------
+
+# 4. NETTOYAGE DE LA BASE DE DONNÉES
+echo "Réinitialisation de la base de données (Wipe)..."
+echo "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" | docker exec -i ${PROJECT_NAME}-postgres-1 psql -U $DB_USER -d $DB_NAME
+
+# 5. Restauration de la Base de Données
+echo "Téléchargement du dump SQL..."
+rclone copy $REMOTE_NAME:$DATE/backup_db.sql $PROJECT_PATH/ --progress
+
+echo "Injection des données dans Postgres..."
+docker exec -i ${PROJECT_NAME}-postgres-1 psql -U $DB_USER -d $DB_NAME < $PROJECT_PATH/backup_db.sql
+
+# 6. Redémarrage
+echo "Redémarrage de n8n..."
+docker compose start n8n
+rm -f $PROJECT_PATH/backup_db.sql
+
+echo "--- ✅ RESTAURATION TERMINÉE AVEC SUCCÈS ---"

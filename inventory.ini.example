@@ -1,0 +1,10 @@
+[standard]
+# Replace with your client's hostname/IP
+client_name ansible_user=root ansible_host=0.0.0.0
+
+[performance]
+# Optional group for high-traffic instances
+
+[n8n_servers:children]
+standard
+performance

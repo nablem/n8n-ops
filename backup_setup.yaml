@@ -1,0 +1,67 @@
+---
+- name: Setup Rclone Backup for n8n
+  hosts: all
+  become: yes
+  tasks:
+    - name: Install Rclone
+      shell: curl https://rclone.org/install.sh | bash
+      args:
+        creates: /usr/bin/rclone
+
+    - name: Obscure Rclone password (locally)
+      shell: "rclone obscure {{ rclone_plain_password }}"
+      register: rclone_obscured_password_cmd
+      delegate_to: localhost
+      become: no
+      changed_when: false
+
+    - name: Obscure Rclone salt (locally)
+      shell: "rclone obscure {{ rclone_plain_salt }}"
+      register: rclone_obscured_salt_cmd
+      delegate_to: localhost
+      become: no
+      changed_when: false
+
+    - name: Define Rclone facts
+      set_fact:
+        rclone_crypt_password: "{{ rclone_obscured_password_cmd.stdout }}"
+        rclone_crypt_salt: "{{ rclone_obscured_salt_cmd.stdout }}"
+
+    - name: Create rclone config directory
+      file:
+        path: /root/.config/rclone
+        state: directory
+        mode: '0700'
+
+    - name: Deploy rclone.conf
+      template:
+        src: templates/rclone.conf.j2
+        dest: /root/.config/rclone/rclone.conf
+        mode: '0600'
+
+    - name: Deploy backup script
+      template:
+        src: templates/backup.sh.j2
+        dest: "{{ project_path }}/backup.sh"
+        mode: '0755'
+
+    - name: Deploy restore script (the safety net)
+      template:
+        src: templates/restore.sh.j2
+        dest: "{{ project_path }}/restore.sh"
+        mode: '0755'
+
+    - name: Create log directory
+      file:
+        path: "/var/log/{{ project_name }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+
+    - name: Setup Cron job (Daily at 3 AM)
+      cron:
+        name: "Daily n8n backup"
+        hour: "3"
+        minute: "0"
+        job: "/bin/bash {{ project_path }}/backup.sh >> /var/log/{{ project_name }}/backup.log 2>&1"

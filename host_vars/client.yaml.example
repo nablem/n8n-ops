@@ -1,0 +1,4 @@
+---
+n8n_host: "n8n.client-domain.com"
+n8n_owner_email: "contact@client-domain.com"
+n8n_owner_temporary_password: "{{ lookup('password', local_secrets_path + '/n8n_owner_temp_pass length=16 chars=ascii_letters,digits') }}"
