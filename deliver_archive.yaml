@@ -1,0 +1,54 @@
+---
+- name: Generate Final Raw Delivery Archive
+  hosts: all
+  # On récupère les variables comme db_user et project_path
+  gather_facts: no
+
+  vars:
+    temp_work_dir: "/tmp/handover_pack"
+    local_backup_dir: "archives"
+
+  tasks:
+    - name: Ensure local backup directory exists
+      file:
+        path: "{{ local_backup_dir }}"
+        state: directory
+      delegate_to: localhost
+      become: false
+
+    - name: Create temporary work directory on VPS
+      file:
+        path: "{{ temp_work_dir }}"
+        state: directory
+        mode: '0700'
+
+    - name: 1. Export Raw Postgres Database (SQL)
+      shell: |
+        docker exec {{ project_name }}-postgres-1 pg_dump -U {{ db_user }} n8n > {{ temp_work_dir }}/database_dump.sql
+
+    - name: 2. Copy n8n_data files to temp directory
+      shell: "cp -r {{ project_path }}/n8n_data {{ temp_work_dir }}/n8n_data"
+
+    - name: 3. Create final compressed archive on VPS
+      archive:
+        path: "{{ temp_work_dir }}"
+        dest: "/tmp/{{ inventory_hostname }}.tar.gz"
+        format: gz
+
+    - name: 4. Fetch the archive to Fedora
+      fetch:
+        src: "/tmp/{{ inventory_hostname }}.tar.gz"
+        dest: "{{ local_backup_dir }}/"
+        flat: yes
+
+    - name: 5. Cleanup VPS temporary files
+      file:
+        path: "{{ item }}"
+        state: absent
+      with_items:
+        - "{{ temp_work_dir }}"
+        - "/tmp/{{ inventory_hostname }}.tar.gz"
+
+    - name: Success
+      debug:
+        msg: "Ready for delivery: {{ local_backup_dir }}/{{ inventory_hostname }}.tar.gz"
